@@ -1,17 +1,25 @@
-name: Keep demo API warm
-
-# Render's free tier sleeps after 15 idle minutes. Pinging the health check keeps the
-# demo responsive for reviewers. Remove this workflow on a paid plan.
+name: keepalive
+# Supabase pauses a free project after a week without database activity, and
+# GitHub stops scheduled workflows in a repository with no activity for 60
+# days. A daily request to /api/health (which queries the database) keeps the
+# project awake; the job fails loudly if the API or the database is down.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: "17 3 * * *"   # 08:47 IST
   workflow_dispatch:
-
-permissions: {}
-
+permissions:
+  contents: read
 jobs:
   ping:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
+    runs-on: ubuntu-24.04
     steps:
-      - run: curl -fsS --max-time 90 "${{ vars.LUMEN_API_URL || 'https://lumen-api-x4be.onrender.com' }}/api/health"
+      - name: Wake the API and check the database
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            body=$(curl -fsS --max-time 60 https://lumen-api-x4be.onrender.com/api/health || true)
+            echo "attempt $attempt: $body"
+            if echo "$body" | grep -q '"database":"up"'; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::Lumen API or its database did not come up"
+          exit 1
