@@ -1,25 +1,28 @@
-name: keepalive
-# Supabase pauses a free project after a week without database activity, and
-# GitHub stops scheduled workflows in a repository with no activity for 60
-# days. A daily request to /api/health (which queries the database) keeps the
-# project awake; the job fails loudly if the API or the database is down.
+name: Keep demo API warm
+
+# Render's free tier sleeps after 15 idle minutes, and Supabase pauses a free
+# project after a week without database activity. /api/health queries the
+# database, so pinging it every 10 minutes keeps both awake and fails loudly
+# when the database is down. Remove this workflow on paid plans.
 on:
   schedule:
-    - cron: "17 3 * * *"   # 08:47 IST
+    - cron: '*/10 * * * *'
   workflow_dispatch:
-permissions:
-  contents: read
+
+permissions: {}
+
 jobs:
   ping:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Wake the API and check the database
-        run: |
-          for attempt in 1 2 3 4 5 6; do
-            body=$(curl -fsS --max-time 60 https://lumen-api-x4be.onrender.com/api/health || true)
+      - run: |
+          url="${{ vars.LUMEN_API_URL || 'https://lumen-api-x4be.onrender.com' }}/api/health"
+          for attempt in 1 2 3; do
+            body=$(curl -fsS --max-time 90 "$url" || true)
             echo "attempt $attempt: $body"
             if echo "$body" | grep -q '"database":"up"'; then exit 0; fi
-            sleep 30
+            sleep 20
           done
-          echo "::error::Lumen API or its database did not come up"
+          echo "::error::Lumen API or its database is down"
           exit 1
