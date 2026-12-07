@@ -14,6 +14,9 @@ updates:
       - dependency-name: react-dom
       - dependency-name: react-native
       - dependency-name: 'expo*'
+      # typescript-eslint 8 supports TypeScript < 7; bump both together when it does.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
